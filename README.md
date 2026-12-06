@@ -4,34 +4,32 @@ A Spotify-Wrapped-style video of your own Claude Code usage, built from your loc
 
 **Scenes:** totals · estimated API cost per model · token anatomy · activity per day · time of day · top projects · top tools · records (streak, busiest day, longest work block) · outro.
 
-## Quick start
+## Install with an AI agent (easiest)
 
-```bash
-git clone https://github.com/JulianSchwabCommits/claude-code-wrapped
-cd claude-code-wrapped
-npm install && npx playwright install chromium
-CW_TZ=Europe/Zurich ./run.sh        # your IANA timezone; default UTC
-```
+Send your agent this:
 
-Needs `python3`, `node` 18+ and `ffmpeg`. Output: `claude-wrapped.html` and `claude-wrapped.mp4`.
-HTML only: `./run.sh --no-render`. Play live in a browser, or append `#render` and call `seek(t)` for frame-exact control.
+> Install and run https://github.com/JulianSchwabCommits/claude-code-wrapped, follow SETUP.md
 
-## Use it as a Claude Code skill
+No sudo, no questions: the agent installs it as a skill, builds your video and reports back.
 
-Clone it into your skills folder and ask Claude for "my Claude Code Wrapped":
+## Install by hand
 
 ```bash
 git clone https://github.com/JulianSchwabCommits/claude-code-wrapped ~/.claude/skills/claude-code-wrapped
+cd ~/.claude/skills/claude-code-wrapped
+./install.sh   # npm deps (bundled ffmpeg), Chromium, and its system libs, all without sudo
+./run.sh       # timezone auto-detected
 ```
 
-AI agents: see [SETUP.md](SETUP.md).
+Needs `python3` 3.9+ and `node` 18+. Output: `claude-wrapped.html` and `claude-wrapped.mp4`. HTML only: `./run.sh --no-render`.
+Play the HTML live in a browser, or append `#render` and call `seek(t)` for frame-exact control. Clone it into `~/.claude/skills/` and Claude Code also picks it up as a skill ("make my Claude Code Wrapped").
 
 ## How the numbers work
 
 - Reads `~/.claude/projects/*/*.jsonl` only. Nothing is uploaded; the only download is [LiteLLM's public price list](https://github.com/BerriAI/litellm).
 - Tokens are deduped by `(message.id, requestId)`; without that they double-count.
 - Cost is **estimated, API equivalent**, not what you were billed.
-- Days are UTC, hour-of-day uses `CW_TZ`, a work block ends after a 30 min gap.
+- Days are UTC, hour-of-day uses the detected timezone (`CW_TZ` to override), a work block ends after a 30 min gap.
 
 `scripts/verify.mjs` recomputes the totals independently so you can cross-check.
 

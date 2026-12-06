@@ -1,54 +1,45 @@
 # SETUP (for AI agents)
 
-You were sent this repo to install it as a skill and use it. Follow these steps exactly; stop and report any step that fails.
+You were sent this repo link and told to install it. Do exactly this. **Nothing here needs sudo.**
 
-## 1. Check prerequisites
+## Rules
+
+- **Never ask the user to run `sudo` or `!` commands.** Agent shells and the `!` prompt have no terminal for a password, so it will fail. Everything below works without root.
+- Don't ask for the timezone; `run.sh` detects it. Don't copy `~/.claude/projects` anywhere.
+- The only network use is `npm`/Playwright downloads and one public price list (LiteLLM). Nothing is uploaded.
+
+## 1. Install
 
 ```bash
-python3 --version   # >= 3.9
-node --version      # >= 18
-ffmpeg -version     # any recent
-git --version
+git clone https://github.com/JulianSchwabCommits/claude-code-wrapped ~/.claude/skills/claude-code-wrapped
+cd ~/.claude/skills/claude-code-wrapped
+./install.sh
 ```
 
-Install any that are missing with the system package manager (e.g. `sudo apt install -y python3 nodejs npm ffmpeg git`). Don't proceed without all four.
+`install.sh` runs `npm install` (which also bundles a static ffmpeg), downloads Playwright's Chromium, and, if Chromium's system libraries are missing, unpacks them into `~/.cache/claude-code-wrapped/libs` without sudo.
 
-## 2. Install the skill
+Only `python3` (3.9+), `node` (18+) and `npm` must already exist. If one is missing, install it without sudo (e.g. `nvm`) or tell the user which one is missing. Don't proceed without them.
 
-Pick the skills folder of the agent you are:
+## 2. Run (when the user asks for their Wrapped)
 
-| Agent | Folder |
+```bash
+./run.sh              # video + HTML
+./run.sh --no-render  # HTML only
+```
+
+Output: `claude-wrapped.mp4` and `claude-wrapped.html` in the repo folder. The first line it prints is the detected timezone.
+
+## 3. Verify, then report
+
+1. Screenshot a few frames (see `SKILL.md`) and look for overlaps and wrong numbers.
+2. Cross-check totals: `node scripts/verify.mjs ~/.claude/projects` and compare with `work/stats.json` (messages, sessions, tokens). A difference of a few messages is just the live session still writing.
+3. Tell the user: the two file paths, the headline numbers, and that cost is an estimate (API-equivalent list prices). Don't upload the video or `work/stats.json`; they contain project names.
+
+## If something fails
+
+| Symptom | Fix (no sudo) |
 |---|---|
-| Claude Code | `~/.claude/skills/claude-code-wrapped` |
-| Other / unsure | any directory, e.g. `~/claude-code-wrapped` |
-
-```bash
-git clone https://github.com/JulianSchwabCommits/claude-code-wrapped <folder>
-cd <folder>
-npm install
-npx playwright install chromium
-```
-
-If Chromium fails to launch on Linux/WSL: `npx playwright install-deps chromium`.
-
-`SKILL.md` in the repo root is the skill definition (frontmatter `name` + `description`). Claude Code picks it up in a new session; other agents can read `SKILL.md` as instructions.
-
-## 3. Run it
-
-1. Ask the user for their IANA timezone (e.g. `Europe/Zurich`). Default `UTC`.
-2. `CW_TZ=<timezone> ./run.sh`
-3. Expect `claude-wrapped.html` and `claude-wrapped.mp4` in the repo folder and a line like `wrote work/stats.json | messages N | tokens N | est. cost $N`.
-
-## 4. Verify before reporting
-
-Follow "Before you hand it over" in `SKILL.md`: screenshot a few frames, check for overlaps and wrong numbers, and cross-check totals with `scripts/verify.mjs`.
-
-## 5. Report
-
-Give the user the two file paths, the headline numbers, and say the cost is an estimate (API-equivalent list prices). Don't upload the video or `work/stats.json` anywhere; they contain the user's project names.
-
-## Notes
-
-- Reads only `~/.claude/projects/*/*.jsonl`. Custom location: `CW_ROOT=<dir>`.
-- Needs Claude Code history to exist; if `~/.claude/projects` is empty, tell the user there is nothing to show.
-- Don't edit the counting rules in `scripts/analyze.py` (dedupe by message id + request id) unless the user asks.
+| `ffmpeg: command not found` | Already handled: the bundled `ffmpeg-static` is used automatically. |
+| Chromium `error while loading shared libraries` | `bash scripts/setup-libs.sh`, then re-run. `run.sh` also does this automatically. |
+| `apt-get download` 404s (stale index) | Already handled: `setup-libs.sh` refreshes the index in a user-owned folder and retries. |
+| `~/.claude/projects` empty | Nothing to show; tell the user. |

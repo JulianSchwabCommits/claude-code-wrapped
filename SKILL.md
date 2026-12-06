@@ -9,18 +9,17 @@ Turns `~/.claude/projects/*/*.jsonl` into a ~60 s recap video. Everything runs l
 
 ## Run
 
-From this skill's directory (the folder containing this file):
+From this skill's directory (the folder containing this file). No sudo is needed for any step; never ask the user to run sudo.
 
-1. First time only: `npm install && npx playwright install chromium` (on Linux/WSL also `npx playwright install-deps chromium` if Chromium fails to start). Needs `ffmpeg`, `python3` (3.9+) and `node` (18+) on PATH.
-2. Ask the user for their IANA timezone if you don't know it (default `UTC`).
-3. `CW_TZ=<their/timezone> ./run.sh` (use `./run.sh --no-render` for the HTML only).
-4. Outputs land in this folder: `claude-wrapped.html`, `claude-wrapped.mp4` (also kept under `out/<timestamp>/`, never overwritten).
+1. First time only: `./install.sh` (installs npm deps with a bundled ffmpeg, Chromium, and Chromium's system libs without root). Needs `python3` 3.9+ and `node` 18+.
+2. `./run.sh` (timezone auto-detected; `./run.sh --no-render` for HTML only).
+3. Outputs land in this folder: `claude-wrapped.html`, `claude-wrapped.mp4` (also kept under `out/<timestamp>/`, never overwritten).
 
 ## Before you hand it over
 
-- Look at 5-6 frames (`node`/Playwright screenshot at `#render` with `seek(t)`, e.g. t = 4, 10, 16, 22, 34, 53) and check for overlaps and wrong numbers.
-- Verify totals a second way: `node scripts/verify.mjs <copy-of-projects-dir>` must match `work/stats.json` for messages, sessions and token fields. Copy the projects dir first, since the live session keeps writing to its own log.
-- Cost is an estimate (API-equivalent list prices), say so.
+- Look at 5-6 frames (Playwright screenshot of the HTML with `#render`, calling `seek(t)` at t = 4, 10, 16, 22, 34, 53) and check for overlaps and wrong numbers.
+- Cross-check totals: `node scripts/verify.mjs ~/.claude/projects` must match `work/stats.json` for messages, sessions and token fields (a few messages' difference is the live session still writing).
+- Cost is an estimate (API-equivalent list prices); say so. Don't upload the outputs: they contain project names.
 
 ## Method (don't change without reason)
 
@@ -29,4 +28,4 @@ From this skill's directory (the folder containing this file):
 - Tools: every `tool_use` block, not deduped. MCP tools are grouped as "MCP <server>".
 - Days are UTC dates, hours use `CW_TZ`, work block = gap between messages <= 30 min.
 
-Env vars: `CW_TZ` (timezone), `CW_ROOT` (projects dir), `CW_WORK` (scratch dir, default `work/`).
+Env vars: `CW_TZ` (timezone override), `CW_ROOT` (projects dir), `CW_WORK` (scratch dir, default `work/`).
