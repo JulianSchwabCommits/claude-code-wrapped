@@ -1,0 +1,7 @@
+node_modules/
+work/
+out/
+snap/
+shots/
+*.mp4
+claude-wrapped.html

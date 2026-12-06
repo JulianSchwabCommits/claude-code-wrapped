@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Claude Code Wrapped</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0e0d0c;--fg:#f4efe8;--mu:#8d867c;--ac:#e0805a;--te:#5fb3a8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg)}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--bg);overflow:hidden;transform-origin:0 0}
+.glow{position:absolute;width:1100px;height:1100px;border-radius:50%;filter:blur(140px);opacity:.28}
+.g1{left:-420px;top:-480px;background:var(--ac)}
+.g2{right:-460px;bottom:-560px;background:var(--te);opacity:.22}
+.brand{position:absolute;left:160px;top:72px;font-size:20px;letter-spacing:.32em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.brand b{color:var(--ac)}
+#prog{position:absolute;left:0;bottom:0;height:5px;background:var(--ac);width:0}
+.scene{position:absolute;inset:0;padding:0 160px;opacity:0;will-change:opacity,transform}
+.lbl{font-size:22px;letter-spacing:.3em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.lbl.ac{color:var(--ac)}
+.big{font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums;line-height:.95;white-space:nowrap}
+.h{font-size:60px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.sub{font-size:30px;color:var(--mu);font-weight:500;letter-spacing:-.01em}
+.abs{position:absolute}
+.cols{position:absolute;left:160px;right:160px;display:flex;justify-content:space-between}
+.cols>div{flex:none}
+.ac{color:var(--ac)}.te{color:var(--te)}.mu{color:var(--mu)}
+.bar{background:var(--ac);border-radius:6px}
+.hrow{position:absolute;left:160px;right:160px;height:56px}
+.hname{position:absolute;left:0;top:0;width:490px;line-height:56px;font-size:30px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar{position:absolute;left:530px;top:8px;height:40px;border-radius:6px}
+.hval{position:absolute;top:0;line-height:56px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vcol{position:absolute;bottom:0;border-radius:6px 6px 0 0}
+.vv{position:absolute;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vl{position:absolute;text-align:center;color:var(--mu);font-weight:500;white-space:nowrap}
+</style></head>
+<body><div id="stage">
+ <div class="glow g1"></div><div class="glow g2"></div>
+ <div class="brand">Claude Code <b>Wrapped</b></div>
+ <div id="scenes"></div>
+ <div id="prog"></div>
+</div>
+<script>
+const D=/*DATA*/null;
+const TOTAL=60, FADE=0.7;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const fmtInt=n=>Math.round(n).toLocaleString('en-US');
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const dshort=iso=>{const [y,m,d]=iso.split('-').map(Number);return d+' '+MON[m-1].slice(0,3)};
+const dlong=iso=>{const [y,m,d]=iso.split('-').map(Number);return d+' '+MON[m-1]+' '+y};
+const FMT={
+ int:v=>fmtInt(v), M:v=>(v/1e6).toFixed(1)+'M', K:v=>fmtInt(v/1e3)+'K', usd:v=>'$'+v.toFixed(2),
+ pct:v=>v.toFixed(1)+'%', dur:v=>{const s=Math.round(v),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+'h '+String(m).padStart(2,'0')+'m'},
+ days:v=>Math.round(v)+' days'
+};
+const MODEL={ 'claude-sonnet-5-5':'Sonnet 5.5','claude-fable-5-2':'Fable 5.2','claude-opus-5-5':'Opus 5.5' };
+const mname=m=>MODEL[m]||m;
+const dateStart=D.first, dateEnd=D.last;
+const monA=MON[+dateStart.split('-')[1]-1], monB=MON[+dateEnd.split('-')[1]-1];
+
+/* ---------- scene definitions: [start,end,builder] ---------- */
+const scenes=[];
+function scene(dur,html){scenes.push({dur,html});}
+const T=D.tokens, tot=D.tokens_total;
+const pct=x=>x/tot*100;
+const maxDay=Math.max(...D.perday.map(x=>x[1]));
+const pk=D.perhour.indexOf(Math.max(...D.perhour)), maxH=Math.max(...D.perhour);
+const hh=h=>String(h).padStart(2,'0')+':00';
+const costModels=Object.entries(D.cost_by_model).sort((a,b)=>b[1]-a[1]);
+const projs=D.projects.slice(0,7), tls=D.tools.slice(0,7);
+const lb=D.longest_block;
+const tm=iso=>iso.slice(11,16);
+
+// 1 intro
+scene(5,`
+ <div class="abs lbl ac" style="left:160px;top:300px">Estimated from your local history</div>
+ <div class="abs big" style="left:160px;top:360px;font-size:118px;letter-spacing:-.045em;line-height:1.08" data-a>Your ${monA}–${monB}<br>with <span class="ac">Claude</span></div>
+ <div class="abs sub" style="left:160px;top:700px;font-size:36px" data-a>${dlong(dateStart)} → ${dlong(dateEnd)}</div>`);
+// 2 totals
+scene(6,`
+ <div class="abs lbl" style="left:160px;top:230px">The totals</div>
+ <div class="abs h" style="left:160px;top:285px" data-a>Every prompt, every session.</div>
+ <div class="cols" style="top:470px">
+  <div data-a data-d="0"><div class="big ac" style="font-size:160px" data-n="${D.messages}" data-f="int">0</div><div class="lbl" style="margin-top:34px">Messages</div></div>
+  <div data-a data-d="0.15"><div class="big" style="font-size:160px" data-n="${D.sessions}" data-f="int">0</div><div class="lbl" style="margin-top:34px">Sessions</div></div>
+  <div data-a data-d="0.3"><div class="big te" style="font-size:160px" data-n="${tot}" data-f="M">0</div><div class="lbl" style="margin-top:34px">Tokens (millions)</div></div>
+ </div>`);
+// 3 cost
+scene(7,`
+ <div class="abs lbl" style="left:160px;top:230px">Estimated cost</div>
+ <div class="abs big ac" style="left:160px;top:330px;font-size:230px" data-n="${D.cost_total}" data-f="usd">$0.00</div>
+ <div class="abs sub" style="left:160px;top:590px" data-a>estimated, API equivalent</div>
+ <div class="abs mu" style="left:160px;top:640px;font-size:24px;width:640px;line-height:1.4" data-a>Priced per model from LiteLLM list prices: input, output, cache read and cache creation.</div>
+ <div class="abs" style="left:1000px;top:330px;width:760px">
+ ${costModels.map(([m,c],i)=>`
+  <div style="position:relative;height:150px">
+   <div class="lbl" style="position:absolute;left:0;top:0">${mname(m)}</div>
+   <div class="abs big" style="right:0;top:-4px;font-size:44px;letter-spacing:-.03em" data-a data-d="${.5+i*.15}" data-n="${c}" data-f="usd">$0.00</div>
+   <div class="bar abs" style="left:0;top:56px;height:36px;background:${i==0?'var(--ac)':i==1?'var(--te)':'var(--mu)'}" data-w="${c/costModels[0][1]*760}" data-d="${.5+i*.15}"></div>
+  </div>`).join('')}
+ </div>`);
+// 4 anatomy
+scene(6,`
+ <div class="abs lbl" style="left:160px;top:230px">Token anatomy</div>
+ <div class="abs big ac" style="left:160px;top:310px;font-size:240px" data-n="${pct(T.cache_read_input_tokens)}" data-f="pct">0%</div>
+ <div class="abs sub" style="left:160px;top:575px;font-size:34px" data-a>of all tokens were cache reads —<br>Claude re-reading context it already had.</div>
+ <div class="abs" style="left:1130px;top:330px;width:630px">
+  <div data-a data-d=".4"><div class="big" style="font-size:96px" data-n="${T.output_tokens}" data-f="K">0</div><div class="lbl" style="margin-top:16px">Output tokens</div></div>
+  <div data-a data-d=".6" style="margin-top:70px"><div class="big te" style="font-size:96px" data-n="${T.cache_creation_input_tokens}" data-f="M">0</div><div class="lbl" style="margin-top:16px">Cache creation</div></div>
+ </div>
+ <div class="abs" style="left:160px;top:860px;width:1600px;height:26px;display:flex;gap:4px">
+  <div class="bar" style="background:var(--ac);flex:none;height:26px" data-w="${pct(T.cache_read_input_tokens)/100*1596}" data-d=".3"></div>
+  <div class="bar" style="background:var(--te);flex:none;height:26px" data-w="${Math.max(6,pct(T.cache_creation_input_tokens)/100*1596)}" data-d=".5"></div>
+  <div class="bar" style="background:var(--fg);flex:none;height:26px" data-w="${Math.max(6,pct(T.output_tokens)/100*1596)}" data-d=".7"></div>
+ </div>
+ <div class="abs lbl" style="left:160px;top:906px;font-size:18px" data-a data-d=".8"><span class="ac">■</span> Cache read &nbsp;&nbsp; <span class="te">■</span> Cache creation &nbsp;&nbsp; <span style="color:var(--fg)">■</span> Output</div>`);
+// 5 per day
+(()=>{const n=D.perday.length, W=1600, gap=22, bw=(W-gap*(n-1))/n, H=430;
+scene(6,`
+ <div class="abs lbl" style="left:160px;top:230px">Activity per day</div>
+ <div class="abs h" style="left:160px;top:285px" data-a><span class="ac">${D.active_days}</span> active days, one big burst.</div>
+ <div class="abs" style="left:160px;top:420px;width:${W}px;height:${H+80}px">
+ ${D.perday.map(([d,c],i)=>{const x=i*(bw+gap),isMax=c===maxDay;return `
+  <div class="vcol" style="left:${x}px;width:${bw}px;bottom:44px;height:0;background:${isMax?'var(--ac)':'var(--te)'};opacity:${isMax?1:.8}" data-h="${c/maxDay*H}" data-d="${i*.08}"></div>
+  <div class="vv" style="left:${x-20}px;width:${bw+40}px;bottom:44px;font-size:30px;color:${isMax?'var(--ac)':'var(--fg)'}" data-vh="${c/maxDay*H}" data-v="${c}" data-d="${i*.08}">${c}</div>
+  <div class="vl" style="left:${x-20}px;width:${bw+40}px;bottom:6px;font-size:22px">${dshort(d)}</div>`}).join('')}
+ </div>`)})();
+// 6 time of day
+(()=>{const W=1600,gap=10,bw=(W-gap*23)/24,H=380;
+scene(6,`
+ <div class="abs lbl" style="left:160px;top:230px">Time of day · ${D.tz}</div>
+ <div class="abs big ac" style="left:160px;top:280px;font-size:130px" data-a>${hh(pk)}</div>
+ <div class="abs sub" style="left:620px;top:340px;font-size:34px;line-height:1.3" data-a>is your peak hour —<br>${fmtInt(maxH)} messages</div>
+ <div class="abs" style="left:160px;top:470px;width:${W}px;height:${H+90}px">
+ ${D.perhour.map((c,h)=>{const x=h*(bw+gap),p=h===pk;return `
+  <div class="vcol" style="left:${x}px;width:${bw}px;bottom:44px;height:0;background:${p?'var(--ac)':'#3a4d4a'};${p?'':'background:var(--te);opacity:.55'}" data-h="${c/maxH*H}" data-d="${h*.04}"></div>
+  <div class="vl" style="left:${x-10}px;width:${bw+20}px;bottom:8px;font-size:20px;${p?'color:var(--ac);font-weight:700':''}">${h%3==0||p?String(h).padStart(2,'0'):''}</div>`}).join('')}
+ </div>`)})();
+// 7 projects
+function hbars(items,color,title,head,unit){
+ const max=items[0][1],y0=370,step=76;
+ return `<div class="abs lbl" style="left:160px;top:200px">${title}</div>
+ <div class="abs h" style="left:160px;top:250px" data-a>${head}</div>
+ ${items.map(([n,c],i)=>`<div class="hrow" style="top:${y0+i*step}px">
+  <div class="hname ${i==0?'':''}">${n}</div>
+  <div class="hbar" style="width:0;background:${i==0?'var(--ac)':color}" data-w="${c/max*840}" data-d="${i*.1}"></div>
+  <div class="hval" style="left:${530+c/max*840+22}px" data-vx data-w0="${c/max*840}" data-v="${c}" data-d="${i*.1}">${fmtInt(c)}</div>
+ </div>`).join('')}`}
+scene(6,hbars(projs,'var(--te)','Top projects','Where the messages went.'));
+scene(6,hbars(tls,'var(--te)','Tools','What Claude reached for.'));
+// 9 records
+scene(7,`
+ <div class="abs lbl" style="left:160px;top:230px">Personal records</div>
+ <div class="abs h" style="left:160px;top:285px" data-a>Your personal bests.</div>
+ <div class="cols" style="top:470px">
+  <div data-a data-d="0"><div class="big ac" style="font-size:136px" data-n="${D.streak.days}" data-f="days">0</div><div class="lbl" style="margin-top:34px">Longest streak</div><div class="sub" style="margin-top:12px;font-size:26px">${dshort(D.streak.start)} – ${dshort(D.streak.end)}</div></div>
+  <div data-a data-d="0.15"><div class="big" style="font-size:136px" data-n="${D.busiest.count}" data-f="int">0</div><div class="lbl" style="margin-top:34px">Busiest day · messages</div><div class="sub" style="margin-top:12px;font-size:26px">${dlong(D.busiest.date)}</div></div>
+  <div data-a data-d="0.3"><div class="big te" style="font-size:136px" data-n="${lb.seconds}" data-f="dur">0</div><div class="lbl" style="margin-top:34px">Longest work block</div><div class="sub" style="margin-top:12px;font-size:26px">${tm(lb.start)}–${tm(lb.end)} · ${lb.messages} messages</div></div>
+ </div>`);
+// 10 outro
+scene(5,`
+ <div class="abs lbl ac" style="left:160px;top:300px">In total</div>
+ <div class="abs big" style="left:160px;top:370px;font-size:260px" data-n="${D.messages}" data-f="int">0</div>
+ <div class="abs h" style="left:160px;top:680px" data-a>messages with <span class="ac">Claude</span>.</div>
+ <div class="abs sub" style="left:160px;top:770px" data-a data-d=".3">See you in the next one.</div>`);
+
+/* ---------- build DOM ---------- */
+let acc=0; const host=document.getElementById('scenes');
+scenes.forEach(s=>{s.t0=acc;s.t1=acc+s.dur;acc=s.t1;
+ const el=document.createElement('div');el.className='scene';el.innerHTML=s.html;host.appendChild(el);s.el=el;
+ s.q={a:[...el.querySelectorAll('[data-a]')],n:[...el.querySelectorAll('[data-n]')],w:[...el.querySelectorAll('[data-w]')],
+      h:[...el.querySelectorAll('[data-h]')],vh:[...el.querySelectorAll('[data-vh]')],vx:[...el.querySelectorAll('[data-vx]')]};});
+const prog=document.getElementById('prog'), stage=document.getElementById('stage');
+const IN=0.5; // content starts animating after the scene fade-in begins
+function seek(t){
+ t=clamp(t,0,TOTAL-1e-6);
+ for(const s of scenes){
+  const lt=t-s.t0, vis=t>=s.t0-1e-9&&t<s.t1;
+  if(!vis){s.el.style.opacity=0;s.el.style.visibility='hidden';continue}
+  s.el.style.visibility='visible';
+  const fin=eo(lt/FADE), fout=eo((s.t1-t)/FADE), f=Math.min(fin,fout);
+  s.el.style.opacity=f;
+  const dy=fin<fout? (1-fin)*40 : -(1-fout)*40;
+  s.el.style.transform=`translateY(${dy}px)`;
+  const at=lt-IN; // animation clock
+  s.q.a.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d+0.3)/0.8);e.style.opacity=p;e.style.transform=`translateY(${(1-p)*24}px)`});
+  s.q.n.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d)/1.8),v=+e.dataset.n*p;e.textContent=FMT[e.dataset.f](v)});
+  s.q.w.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d)/1.0);e.style.width=(+e.dataset.w*p)+'px'});
+  s.q.h.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d)/1.0);e.style.height=(+e.dataset.h*p)+'px'});
+  s.q.vh.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d)/1.0);e.style.marginBottom=(+e.dataset.vh*p+8)+'px';e.style.opacity=clamp((at-d)/0.5);e.textContent=fmtInt(+e.dataset.v*p)});
+  s.q.vx.forEach(e=>{const d=+(e.dataset.d||0),p=eo((at-d)/1.0);e.style.left=(530+(+e.dataset.w0)*p+22)+'px';e.textContent=fmtInt(+e.dataset.v*p);e.style.opacity=clamp((at-d)/0.4)});
+ }
+ prog.style.width=(t/TOTAL*100)+'%';
+}
+function fit(){const r=location.hash==='#render'?1:Math.min(innerWidth/1920,innerHeight/1080);
+ stage.style.transform=`scale(${r})`;
+ stage.style.left=((innerWidth-1920*r)/2)+'px';stage.style.top=((innerHeight-1080*r)/2)+'px';}
+addEventListener('resize',fit);fit();
+window.seek=seek; window.TOTAL=TOTAL;
+if(location.hash==='#render'){document.body.style.background='#0e0d0c';seek(0);window.__ready=true;}
+else{const t0=performance.now();(function loop(now){const t=((now-t0)/1000)%TOTAL;seek(t);requestAnimationFrame(loop)})(t0);}
+</script></body></html>
